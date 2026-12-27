@@ -160,15 +160,20 @@ export function resolveUpstream(env: any, userApi?: any) {
   const siteKey = env.API_KEY || ''
   const siteBase = presets[siteProvider]
 
-  if (userApi?.key) {
-    const ep = userApi.endpoint || (presets[userApi.provider]?.endpoint) || ''
+  // 前端 localStorage 存的是 api_key；同时兼容 key / apiKey 两种写法
+  const userKey = userApi?.api_key || userApi?.key || userApi?.apiKey || ''
+  // 只要前端传了 api 对象（说明用户启用了自带 API），就必须严格按它走，
+  // 不能因为字段名差异或缺字段就静默回落到站点额度/演示模式
+  if (userApi && typeof userApi === 'object') {
+    if (!userKey) return { error: '自带 API 配置缺少 API Key（请重新在 API 窗口保存一次）', source: 'user' as const }
+    const ep = userApi.endpoint || presets[userApi.provider]?.endpoint || ''
     const model = userApi.model || presets[userApi.provider]?.model || ''
-    if (!/^https?:\/\//.test(ep)) {
-      return { error: '自带 API 的 Endpoint 不合法（需 http/https 开头）', source: 'user' as const }
+    if (!/^https:\/\//.test(ep) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(ep)) {
+      return { error: '自带 API 的 Endpoint 不合法（需 https:// 或本机 http://localhost / 127.0.0.1）', source: 'user' as const }
     }
     if (!model) return { error: '自带 API 缺少 Model', source: 'user' as const }
-    return { endpoint: ep, model, key: userApi.key, source: 'user' as const,
-      danger: /^http:\/\//.test(ep) && !/localhost|127\.0\.0\.1/.test(ep) }
+    return { endpoint: ep, model, key: userKey, provider: userApi.provider || 'custom',
+      source: 'user' as const }
   }
   if (siteKey && siteBase) {
     return { endpoint: env.API_BASE || siteBase.endpoint, model: env.MODEL || siteBase.model,
