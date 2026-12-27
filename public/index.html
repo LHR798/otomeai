@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0917">
+<title>Otome AI · 角色蒸馏聊天</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="ambient" aria-hidden="true"><span class="glow" id="ambient-glow"></span></div>
+<div id="app">
+
+  <!-- 首页：角色选择（大图卡片轮播） -->
+  <section id="home" class="screen active">
+    <header class="home-head">
+      <div class="brand">
+        <span class="brand-mark">◇</span>
+        <div><h1>OTOME<span>AI</span></h1><p class="brand-sub">角色蒸馏 / CHARACTER DISTILLATION</p></div>
+      </div>
+      <div class="head-actions">
+        <button id="btn-api" class="icon-btn api-entry" title="自己接 API">API</button>
+        <button id="btn-insight" class="icon-btn" title="系统信息">ⓘ</button>
+      </div>
+    </header>
+
+    <nav class="game-switch" id="tabs"></nav>
+
+    <div class="stage">
+      <div class="carousel" id="carousel"></div>
+      <button class="nav-arrow prev" id="nav-prev" aria-label="上一位">‹</button>
+      <button class="nav-arrow next" id="nav-next" aria-label="下一位">›</button>
+    </div>
+
+    <div class="dots" id="dots"></div>
+    <div id="status-bar" class="status-bar"></div>
+    <footer class="home-foot"><span id="foot-stat"></span></footer>
+  </section>
+
+  <!-- 聊天页 -->
+  <section id="chat" class="screen">
+    <header class="chat-head" id="chat-head">
+      <button id="btn-back" class="icon-btn" title="返回">‹</button>
+      <div class="chat-title">
+        <span id="chat-avatar" class="avatar"></span>
+        <div><strong id="chat-name"></strong><small id="chat-stage"></small></div>
+      </div>
+      <button id="btn-settings" class="icon-btn" title="设置">⚙</button>
+    </header>
+
+    <div id="messages" class="messages"></div>
+
+    <div id="diag" class="diag">
+      <button id="diag-toggle" class="diag-toggle">
+        <span class="diag-label">本轮诊断</span><span id="diag-brief">—</span><span class="chev">⌄</span>
+      </button>
+      <div id="diag-body" class="diag-body"></div>
+    </div>
+
+    <form id="composer" class="composer">
+      <input id="input" autocomplete="off" placeholder="说点什么…" maxlength="500">
+      <button type="submit" id="btn-send" title="发送">↑</button>
+    </form>
+  </section>
+
+  <!-- 设置抽屉 -->
+  <div id="drawer" class="drawer">
+    <div class="drawer-mask" data-close></div>
+    <div class="drawer-panel">
+      <div class="drawer-head"><strong>会话设置</strong><button class="icon-btn" data-close>×</button></div>
+      <label>你的昵称<input id="pf-nickname" placeholder="例：阿澜"></label>
+      <label>称呼偏好<input id="pf-address" placeholder="例：偶尔叫名字"></label>
+      <label>禁用话题（逗号分隔）<input id="pf-forbidden" placeholder="例：某角色名, 某段剧情"></label>
+      <label>关系阶段
+        <select id="pf-stage">
+          <option value="">自动推进</option>
+          <option>初识</option><option>熟络</option><option>暧昧</option><option>深绊</option>
+        </select>
+      </label>
+      <label class="switch-row">显示诊断面板<input type="checkbox" id="pf-diag" checked><span class="sw"></span></label>
+      <button id="btn-save-pf" class="primary">保存设置</button>
+      <button id="btn-api-in-drawer" class="ghost">自己接 API（优先使用）</button>
+      <button id="btn-reset" class="ghost">清空当前会话</button>
+      <p id="pf-msg" class="api-test"></p>
+      <p class="drawer-note">昵称、禁用话题与阶段会作为「关于她」注入 system；阶段由后端状态机控制，也可手动锁定。</p>
+    </div>
+  </div>
+
+  <!-- 自己接 API 窗口 -->
+  <div id="api-modal" class="modal">
+    <div class="modal-mask" data-close></div>
+    <div class="modal-panel api-panel">
+      <div class="drawer-head"><strong>自己接 API</strong><button class="icon-btn" data-close>×</button></div>
+      <div id="api-state" class="api-state"></div>
+      <label>服务商
+        <select id="api-provider">
+          <option value="doubao">豆包 · 火山引擎</option>
+          <option value="kimi">Kimi · Moonshot</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="zhipu">智谱 · CharGLM-4（角色扮演专用）</option>
+          <option value="zhipu-glm">智谱 · GLM-4.7-Flash（免费）</option>
+          <option value="zhipu-flash">智谱 · GLM-4-Flash（免费·稳）</option>
+          <option value="custom">自定义 OpenAI 兼容端点</option>
+        </select>
+      </label>
+      <label>API Key
+        <div class="key-row">
+          <input id="api-key" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false">
+          <button type="button" id="api-eye" class="eye" title="显示/隐藏">◉</button>
+        </div>
+      </label>
+      <label>Endpoint<input id="api-endpoint" placeholder="https://…/v1/chat/completions" spellcheck="false"></label>
+      <label>模型名<input id="api-model" placeholder="例：doubao-seed-character-260628" spellcheck="false"></label>
+      <div id="api-test" class="api-test"></div>
+      <div class="api-btns">
+        <button id="api-save" class="primary">保存并启用（优先）</button>
+        <button id="api-check" class="ghost">测试连接</button>
+        <button id="api-clear" class="ghost warn">清除自带配置</button>
+      </div>
+      <p class="drawer-note">
+        自带配置优先于站点 <code>.env</code> 预置，且仅对本次对话请求生效。Key 保存在本浏览器
+        localStorage，发请求时随单次对话传给本地后端；服务端不落盘、不写 <code>.env</code>、不回显，
+        也不会在自带 Key 失败时偷偷切换回站点额度。<br>
+        若把站点部署到公网，Key 会经过该服务器，请改用本机运行或自行加固。端点与模型名以厂商控制台最新为准。
+      </p>
+    </div>
+  </div>
+
+  <!-- 系统信息弹层 -->
+  <div id="modal" class="modal">
+    <div class="modal-mask" data-close></div>
+    <div class="modal-panel">
+      <div class="drawer-head"><strong>系统信息</strong><button class="icon-btn" data-close>×</button></div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
